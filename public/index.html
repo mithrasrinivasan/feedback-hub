@@ -1,32 +1,102 @@
 <!doctype html>
-<html lang="en">
-	<head>
-		<meta charset="UTF-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-		<title>Hello, World!</title>
-	</head>
-	<body>
-		<h1 id="heading"></h1>
-		<p>This page comes from a static asset stored at `public/index.html` as configured in `wrangler.jsonc`.</p>
-		<button id="button" type="button">Fetch a random UUID</button>
-		<output id="random" for="button"></output>
-		<script>
-			fetch('/message')
-				.then((resp) => resp.text())
-				.then((text) => {
-					const h1 = document.getElementById('heading');
-					h1.textContent = text;
-				});
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Feedback Hub</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 24px; }
+    button { margin-right: 8px; margin-bottom: 12px; }
+    table { width: 100%; border-collapse: collapse; }
+    td, th { border: 1px solid #ddd; padding: 8px; vertical-align: top; }
+    th { text-align: left; background: #f6f6f6; }
+    .pill { padding: 2px 8px; border-radius: 999px; background: #eee; display: inline-block; margin: 2px 4px 2px 0; }
+    pre { white-space: pre-wrap; margin: 0; }
+  </style>
+</head>
+<body>
+  <h1>Feedback Hub</h1>
+  <p><span class="pill">Workers</span><span class="pill">D1</span><span class="pill">Workers AI</span> (Queues replaced with “Analyze now”)</p>
 
-			const button = document.getElementById("button");
-			button.addEventListener("click", () => {
-				fetch('/random')
-					.then((resp) => resp.text())
-					.then((text) => {
-						const random = document.getElementById('random');
-						random.textContent = text;
-					});
-			});
-		</script>
-	</body>
+  <button id="seed">Seed mock feedback</button>
+  <button id="analyze">Analyze new feedback</button>
+  <button id="refresh">Refresh</button>
+
+  <div id="status"></div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Source</th>
+        <th>Title / Body</th>
+        <th>Status</th>
+        <th>Sentiment</th>
+        <th>Urgency</th>
+        <th>Themes</th>
+        <th>Summary</th>
+      </tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+
+<script>
+const statusEl = document.getElementById('status');
+const rowsEl = document.getElementById('rows');
+
+async function load() {
+  const res = await fetch('/api/feedback');
+  const data = await res.json();
+  rowsEl.innerHTML = '';
+  for (const r of (data.results || [])) {
+    let themes = [];
+    try { themes = JSON.parse(r.themes || '[]'); } catch {}
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${r.source || ''}</td>
+      <td><b>${r.title || ''}</b><br/><pre>${(r.body || '').slice(0, 240)}</pre></td>
+      <td>${r.status || ''}</td>
+      <td>${r.sentiment || ''}</td>
+      <td>${r.urgency || ''}</td>
+      <td>${themes.map(t => `<span class="pill">${t}</span>`).join(' ')}</td>
+      <td>${r.summary || ''}</td>
+    `;
+    rowsEl.appendChild(tr);
+  }
+}
+
+async function ingest(item) {
+  await fetch('/api/ingest', {
+    method: 'POST',
+    headers: {'content-type':'application/json'},
+    body: JSON.stringify(item)
+  });
+}
+
+document.getElementById('seed').onclick = async () => {
+  statusEl.textContent = 'Seeding...';
+  const mocks = [
+    {source:'support', title:'Login loop', body:'Users stuck in a login loop after MFA reset.'},
+    {source:'github', title:'Rate limit docs unclear', body:'Docs don’t explain which endpoints count toward limits.'},
+    {source:'discord', title:'Export feature', body:'Please add CSV export for the feedback list.'},
+    {source:'twitter', title:'Performance issue', body:'Service slow for 20 minutes; status page lagged behind.'},
+    {source:'support', title:'Billing confusion', body:'Invoice doesn’t match the usage screen totals.'},
+  ];
+  for (const m of mocks) await ingest(m);
+  statusEl.textContent = 'Seeded 5 items.';
+  await load();
+};
+
+document.getElementById('analyze').onclick = async () => {
+  statusEl.textContent = 'Analyzing... (may take 10–30 seconds)';
+  const res = await fetch('/api/analyze?n=10', { method:'POST' });
+  const data = await res.json();
+  statusEl.textContent = `Analyzed ${data.analyzed} item(s).`;
+  await load();
+};
+
+document.getElementById('refresh').onclick = load;
+
+load();
+</script>
+</body>
 </html>
