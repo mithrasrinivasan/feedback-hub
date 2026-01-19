@@ -17,8 +17,6 @@ export default {
 
     // Serve the dashboard (static file) at /
     if (url.pathname === "/" && request.method === "GET") {
-      // If your template uses Assets, this will work:
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-call
       return env.ASSETS.fetch(request);
     }
 
