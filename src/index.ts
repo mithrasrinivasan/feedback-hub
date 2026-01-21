@@ -48,13 +48,16 @@ export default {
       const author = body.author ?? null;
       const link = body.url ?? null;
 
-      await env.DB.prepare(
-        `INSERT INTO feedback (id, source, created_at, title, body, author, url, status)
+      const result = await env.DB.prepare(
+        `INSERT OR IGNORE INTO feedback (id, source, created_at, title, body, author, url, status)
          VALUES (?, ?, ?, ?, ?, ?, ?, 'new')`
       )
+
         .bind(id, source, createdAt, title, text, author, link)
         .run();
 
+      const inserted = (result.meta?.changes ?? 0) > 0;
+      
       return json({ ok: true, id });
     }
 

@@ -13,6 +13,7 @@
     .pill { padding: 2px 8px; border-radius: 999px; background: #eee; display: inline-block; margin: 2px 4px 2px 0; }
     pre { white-space: pre-wrap; margin: 0; }
   </style>
+  <link rel="icon" type="image/png" href="/favicon.png" />
 </head>
 <body>
   <h1>Feedback Hub</h1>
@@ -65,11 +66,12 @@ async function load() {
 }
 
 async function ingest(item) {
-  await fetch('/api/ingest', {
+  const res = await fetch('/api/ingest', {
     method: 'POST',
     headers: {'content-type':'application/json'},
     body: JSON.stringify(item)
   });
+  return await res.json();
 }
 
 document.getElementById('seed').onclick = async () => {
@@ -81,8 +83,15 @@ document.getElementById('seed').onclick = async () => {
     {source:'twitter', title:'Performance issue', body:'Service slow for 20 minutes; status page lagged behind.'},
     {source:'support', title:'Billing confusion', body:'Invoice doesn’t match the usage screen totals.'},
   ];
-  for (const m of mocks) await ingest(m);
-  statusEl.textContent = 'Seeded 5 items.';
+
+  let added = 0;
+
+  for (const m of mocks) {
+    const out = await ingest(m);   
+    if (out.inserted) added++;
+  }
+
+  statusEl.textContent = `Seeded ${added} new item(s).`;
   await load();
 };
 
