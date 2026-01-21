@@ -57,8 +57,8 @@ export default {
         .run();
 
       const inserted = (result.meta?.changes ?? 0) > 0;
-      
-      return json({ ok: true, id });
+
+      return json({ ok: true, id, inserted });
     }
 
     // 2) Analyze now (Queue replacement)
